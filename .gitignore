@@ -110,3 +110,6 @@ memory/episodic/
 scripts/simple_proxy.py
 scripts/kraken_check.py
 test_direct.py
+
+# Índice local do Graphify
+graphify-out/

@@ -1,0 +1,22 @@
+# Graphify analisa o código local. Exclua artefatos e dados operacionais.
+**/.env*
+**/*.pem
+**/*.key
+**/*.db*
+**/*.sqlite*
+**/*token*.txt
+**/credentials*.json
+**/secrets*.json
+**/node_modules/
+**/dist/
+**/build/
+**/.next/
+**/.aws/
+**/.private-recovery/
+**/.codex-attachments/
+**/backups/
+**/graphify-out/
+**/package-lock.json
+**/data/
+**/logs/
+**/results/
