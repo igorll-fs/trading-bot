@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from api.models import BotControlRequest, SyncResponse
 from api.rate_limiting import limiter
+from bot.paper_demo import demo_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +69,8 @@ def create_bot_router(db, get_bot_func):
             status = await bot.get_status()
             return status
         except Exception as e:
+            if demo_enabled():
+                raise HTTPException(status_code=503, detail="Simulação indisponível") from None
             raise HTTPException(status_code=500, detail=str(e)) from None
     
     @router.post("/bot/sync", response_model=SyncResponse)

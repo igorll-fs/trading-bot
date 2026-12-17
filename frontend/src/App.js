@@ -4,6 +4,7 @@ import Layout from "@/components/Layout";
 import RemoteSetup from "@/components/RemoteSetup";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
+import { paperDemo } from "@/lib/api";
 import { BotDataProvider } from "@/providers/BotDataProvider";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "react-query";
@@ -38,6 +39,7 @@ function App() {
   );
 
   useEffect(() => {
+    if (paperDemo) return undefined;
     const handleBeforeUnload = (e) => {
       try {
         const isRunning =
@@ -68,11 +70,11 @@ function App() {
         <BotDataProvider>
           <ThemeProvider defaultTheme="dark" storageKey="trading-bot-theme">
             <div className="App" translate="no">
-              <RemoteSetup />
+              {!paperDemo && <RemoteSetup />}
               <BrowserRouter>
                 <ErrorBoundary>
                   <Suspense fallback={<PageFallback />}>
-                    <Routes>
+                    {paperDemo ? <Routes><Route path="*" element={<Dashboard />} /></Routes> : <Routes>
                       <Route path="/" element={<Layout />}>
                         <Route index element={<Dashboard />} />
                         <Route path="settings" element={<Settings />} />
@@ -80,7 +82,7 @@ function App() {
                         <Route path="reflections" element={<Reflections />} />
                         <Route path="instructions" element={<Instructions />} />
                       </Route>
-                    </Routes>
+                    </Routes>}
                   </Suspense>
                 </ErrorBoundary>
               </BrowserRouter>

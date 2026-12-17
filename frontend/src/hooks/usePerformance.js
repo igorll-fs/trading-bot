@@ -10,8 +10,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-
-const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
+import { getBackendBaseUrl } from '@/lib/api';
 
 /**
  * Hook para obter sparkline de PnL (mini-chart)
@@ -25,7 +24,7 @@ export function useSparkline(points = 50, refreshInterval = 30000) {
 
   const fetchSparkline = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE}/api/sparkline?points=${points}`);
+      const response = await fetch(`${getBackendBaseUrl()}/api/sparkline?points=${points}`);
       if (!response.ok) throw new Error('Failed to fetch sparkline');
       const result = await response.json();
       setData(result);
@@ -57,7 +56,7 @@ export function useRealtimeStats(refreshInterval = 5000) {
 
   const fetchStats = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE}/api/realtime`);
+      const response = await fetch(`${getBackendBaseUrl()}/api/realtime`);
       if (!response.ok) throw new Error('Failed to fetch realtime stats');
       const result = await response.json();
       setStats(result);

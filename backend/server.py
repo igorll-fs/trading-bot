@@ -153,6 +153,8 @@ if demo_enabled():
 @app.on_event("startup")
 async def on_startup():
     """Inicialização do servidor."""
+    if demo_enabled():
+        await client.admin.command('ping')
     await ensure_indexes()
 
     # Start self-reflection heartbeat (autonomous learning loop)

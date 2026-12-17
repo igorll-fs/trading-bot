@@ -115,7 +115,7 @@ Registre a fonte, a data e a cotação inicial em BRL por USDT e mantenha essa
 cotação fixa para a mesma sessão de simulação; não é cotação de câmbio em tempo
 real. O capital e o saldo exibidos em BRL são fictícios e o motor usa USDT.
 
-Compile o frontend com `REACT_APP_BACKEND_URL` igual à origem HTTPS publicada.
+Compile o frontend com `REACT_APP_PAPER_DEMO=true` para usar a mesma origem e remover controles e scripts de gravação do painel público.
 Sirva o build e encaminhe `/api/*` para o backend em loopback na mesma origem.
 Não exponha as portas do MongoDB ou do backend diretamente. O modo demo nega
 escritas HTTP e rotas administrativas, e inicia apenas operações simuladas.

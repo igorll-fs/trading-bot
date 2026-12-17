@@ -284,6 +284,12 @@ class TradingBot:
         """
         # Paper mode: use configured paper balance, no API call needed
         if getattr(binance_manager, "_paper_trade", False):
+            if demo_enabled():
+                try:
+                    return max(0.0, (await self.get_status())["available"])
+                except Exception:
+                    logger.exception("Demo balance unavailable; skipping sizing")
+                    return None
             paper_balance = paper_quote_balance()
             return paper_balance
         
@@ -1741,6 +1747,8 @@ class TradingBot:
                 return
 
             # Save to database
+            if demo_enabled():
+                position["simulated"] = True
             result = await self.db.positions.insert_one(position)
             position["_id"] = result.inserted_id
             self.positions.append(position)
@@ -2193,13 +2201,16 @@ class TradingBot:
     async def _refresh_positions_cache(self) -> list[dict]:
         """Reload open positions from MongoDB so the DB stays the source of truth."""
         try:
-            cursor = self.db.positions.find({"status": "open"}).sort("opened_at", 1)
+            query = {"status": "open", "simulated": True} if demo_enabled() else {"status": "open"}
+            cursor = self.db.positions.find(query).sort("opened_at", 1)
             positions = await cursor.to_list(self._positions_cache_limit)
             async with self._positions_lock:
                 self.positions = positions
             return positions
         except Exception as e:
             logger.error("Error refreshing open positions cache: %s", e)
+            if demo_enabled():
+                raise
             async with self._positions_lock:
                 return list(self.positions)
 
@@ -2373,9 +2384,13 @@ class TradingBot:
                 invested = sum(p.get("position_size", 0) for p in self.positions)
                 try:
                     pipeline = [{"$group": {"_id": None, "total": {"$sum": "$pnl"}}}]
+                    if demo_enabled():
+                        pipeline.insert(0, {"$match": {"simulated": True}})
                     result = await self.db.trades.aggregate(pipeline).to_list(length=1)
                     total_pnl = result[0]["total"] if result else 0.0
                 except Exception:
+                    if demo_enabled():
+                        raise
                     total_pnl = 0.0
                 equity = paper_initial + total_pnl
                 available = equity - invested
@@ -2410,6 +2425,8 @@ class TradingBot:
             }
         except Exception as e:
             logger.error("Error getting status: %s", e)
+            if demo_enabled():
+                raise
             return {
                 "is_running": False,
                 "balance": 0,

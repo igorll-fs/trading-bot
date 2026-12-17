@@ -1,6 +1,7 @@
 """Optional hosted paper demo; real trading remains outside this deployment."""
 
 import os
+import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 CENT = Decimal('0.01')
@@ -43,6 +44,8 @@ def validate_demo_environment():
         raise ValueError('Hosted paper demo requires explicit PAPER_TRADE=true')
     if os.getenv('DB_NAME') != DEMO_DB:
         raise ValueError('Hosted paper demo requires its dedicated database')
+    if not re.fullmatch(r'mongodb://(?:127\.0\.0\.1|\[::1\]):[0-9]{1,5}/?', os.getenv('MONGO_URL', '')):
+        raise ValueError('Hosted paper demo requires its own MongoDB on loopback')
     if any(os.getenv(key) for key in ('BINANCE_API_KEY', 'BINANCE_API_SECRET',
                                       'KRAKEN_API_KEY', 'KRAKEN_API_SECRET', 'TELEGRAM_BOT_TOKEN')):
         raise ValueError('Hosted paper demo must start without private exchange or Telegram credentials')

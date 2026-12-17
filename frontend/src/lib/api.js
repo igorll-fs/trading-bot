@@ -2,9 +2,8 @@ import axios from 'axios';
 
 const sanitizeUrl = (url) => (typeof url === 'string' ? url.trim().replace(/\/+$/, '') : '');
 
-const envBackendUrl = sanitizeUrl(
-  typeof process !== 'undefined' ? process.env?.REACT_APP_BACKEND_URL : ''
-);
+export const paperDemo = process.env.REACT_APP_PAPER_DEMO === 'true';
+const envBackendUrl = sanitizeUrl(process.env.REACT_APP_BACKEND_URL);
 
 // Função que retorna a URL do backend dinamicamente
 const getBackendUrl = () => {
@@ -14,6 +13,7 @@ const getBackendUrl = () => {
 
   try {
     const { protocol, hostname, port } = window.location;
+    if (paperDemo) return window.location.origin;
     
     // Se estamos em botrading.uk (domínio personalizado)
     if (hostname === 'botrading.uk' || hostname.endsWith('.botrading.uk')) {

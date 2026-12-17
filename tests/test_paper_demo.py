@@ -8,6 +8,7 @@ from backend.bot.paper_demo import DemoReadOnly, paper_quote_balance, public_pap
 
 
 DEMO = {'PAPER_DEMO': 'true', 'PAPER_TRADE': 'true', 'DB_NAME': 'trading_paper_brl',
+        'MONGO_URL': 'mongodb://127.0.0.1:27743',
         'PAPER_INITIAL_BRL': '21342.34', 'PAPER_BRL_PER_USDT': '5.7629847540'}
 
 
@@ -22,6 +23,7 @@ class PaperDemoTest(unittest.TestCase):
 
     def test_invalid_demo_environment_is_rejected(self):
         for override in ({'PAPER_TRADE': 'false'}, {'KRAKEN_API_SECRET': 'synthetic'},
+                         {'MONGO_URL': 'mongodb://db.example.invalid:27017'},
                          {'DB_NAME': 'prod'}, {'PAPER_BRL_PER_USDT': 'NaN'},
                          {'PAPER_BRL_PER_USDT': '0'}, {'PAPER_INITIAL_BRL': '0.001'}):
             with self.subTest(override=override), patch.dict(os.environ, DEMO | override, clear=True):
