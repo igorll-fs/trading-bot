@@ -22,6 +22,7 @@ from bot.binance_client import (
     binance_manager,
 )
 from bot.config import BotConfig, load_bot_config
+from bot.paper_demo import demo_enabled, paper_quote_balance, public_paper_fields
 from bot.risk_manager import RiskManager
 from bot.selector import CryptoSelector
 from bot.strategy import TradingStrategy
@@ -283,7 +284,7 @@ class TradingBot:
         """
         # Paper mode: use configured paper balance, no API call needed
         if getattr(binance_manager, "_paper_trade", False):
-            paper_balance = float(os.getenv("PAPER_TRADE_BALANCE", 8000.0))
+            paper_balance = paper_quote_balance()
             return paper_balance
         
         async with self._balance_lock:
@@ -415,7 +416,7 @@ class TradingBot:
     async def initialize(self, config: BotConfig | None = None):
         """Initialize bot components"""
         try:
-            config_obj = config or await load_bot_config(self.db)
+            config_obj = BotConfig.from_env() if demo_enabled() else (config or await load_bot_config(self.db))
             self._apply_config(config_obj)
 
             logger.info(
@@ -534,7 +535,8 @@ class TradingBot:
             logger.info(f"Verificando posicoes existentes na {self.config.exchange.upper()} antes de iniciar...")
             await telegram_notifier.send_message_async("Verificando posicoes abertas na conta...")
 
-            cleanup_result = await self._cleanup_existing_positions()
+            # The demo is anonymous; restarting must not clear its simulated positions.
+            cleanup_result = None if demo_enabled() else await self._cleanup_existing_positions()
             if cleanup_result and cleanup_result.get("status") not in {"clean", "cleaned"}:
                 self.last_error = (
                     cleanup_result.get("error")
@@ -663,6 +665,8 @@ class TradingBot:
 
         from bot.binance_client import binance_manager
 
+        if demo_enabled() and not enabled:
+            return False
         try:
             mode_name = "Paper Trading" if enabled else "REAL TRADING"
             if not enabled:
@@ -2365,7 +2369,7 @@ class TradingBot:
             
             if paper_trade:
                 # Paper mode: compute real equity from trades
-                paper_initial = float(os.getenv("PAPER_TRADE_BALANCE", 1000.0))
+                paper_initial = paper_quote_balance(default=1000)
                 invested = sum(p.get("position_size", 0) for p in self.positions)
                 try:
                     pipeline = [{"$group": {"_id": None, "total": {"$sum": "$pnl"}}}]
@@ -2402,6 +2406,7 @@ class TradingBot:
                 "positions": sanitized_positions,
                 "testnet_mode": binance_manager.use_testnet,
                 "paper_trade": paper_trade,
+                **(public_paper_fields(balance) if paper_trade else {}),
             }
         except Exception as e:
             logger.error("Error getting status: %s", e)

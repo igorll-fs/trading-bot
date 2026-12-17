@@ -47,7 +47,6 @@ import {
   ExternalLink,
   Eye,
   Flame,
-  Globe,
   LineChart,
   Maximize2,
   MemoryStick,
@@ -439,11 +438,11 @@ const Dashboard = () => {
         {/* Stats Grid - 2 colunas sempre, responsivo */}
         <section className="grid grid-cols-2 gap-3 sm:gap-6 stagger-children">
           <StatCard
-            label={status?.paper_trade ? "Saldo Paper" : "Saldo Real"}
-            value={formatCurrency(balance)}
+            label={status?.paper_demo ? "Saldo simulado" : status?.paper_trade ? "Saldo Paper" : "Saldo Real"}
+            value={status?.paper_demo ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(status.balance_brl) : formatCurrency(balance)}
             icon={Wallet}
             color="from-violet-500 to-violet-600 bg-violet-500"
-            subtext={status?.paper_trade ? "Simulado — 8,000 USDT" : "Disponivel para trading"}
+            subtext={status?.paper_demo ? "Conversão pela cotação inicial · sem dinheiro real" : status?.paper_trade ? "Simulado · USDT" : "Disponivel para trading"}
             glowColor="violet"
             compact
             sparklineData={sparkline?.points}

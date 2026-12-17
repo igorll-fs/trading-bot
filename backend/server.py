@@ -19,10 +19,13 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, FastAPI
 from motor.motor_asyncio import AsyncIOMotorClient
 from starlette.middleware.cors import CORSMiddleware
+from bot.paper_demo import DemoReadOnly, demo_enabled, validate_demo_environment
 
 # ⚠️ Load environment FIRST — before any bot imports that read os.getenv()
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+if not demo_enabled():
+    load_dotenv(ROOT_DIR / '.env')
+validate_demo_environment()
 
 from api.rate_limiting import setup_rate_limiting
 from api.routes.bot import create_bot_router
@@ -143,6 +146,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+if demo_enabled():
+    app.add_middleware(DemoReadOnly)
 
 
 @app.on_event("startup")
@@ -151,8 +156,9 @@ async def on_startup():
     await ensure_indexes()
 
     # Start self-reflection heartbeat (autonomous learning loop)
-    _ = asyncio.create_task(reflection_service.heartbeat())
-    logger.info("🪞 Self-reflection service started")
+    if not demo_enabled():
+        _ = asyncio.create_task(reflection_service.heartbeat())
+        logger.info("🪞 Self-reflection service started")
 
     logger.info("Server started successfully")
     # Auto-start trading bot on server startup
