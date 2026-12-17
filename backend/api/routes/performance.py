@@ -401,7 +401,7 @@ def create_performance_router(db, get_bot_func):
                 except Exception as exc:
                     error_payload = {
                         "type": "error",
-                        "message": str(exc),
+                        "message": "Simulação indisponível" if demo_enabled() else str(exc),
                         "timestamp": datetime.now(UTC).isoformat(),
                     }
                     yield f"data: {json.dumps(error_payload, default=str)}\n\n"
