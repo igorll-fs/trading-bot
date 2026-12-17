@@ -11,9 +11,11 @@ from datetime import UTC, datetime
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
+from bot.paper_demo import demo_enabled
 from pymongo import MongoClient
 
-load_dotenv()
+if not demo_enabled():
+    load_dotenv()
 
 logger = logging.getLogger(__name__)
 

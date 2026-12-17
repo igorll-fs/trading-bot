@@ -104,6 +104,25 @@ tail -f /home/tradingbot/logs/bot.log
 
 ## 🧪 Testes
 
+### Painel público de simulação em reais
+
+Execute uma instância separada com `PAPER_DEMO=true`, `PAPER_TRADE=true`,
+`DB_NAME=trading_paper_brl`, `PAPER_INITIAL_BRL` e `PAPER_BRL_PER_USDT` no
+ambiente do serviço, sem credenciais privadas da corretora ou Telegram. Use
+um MongoDB dedicado em loopback, inicialmente vazio, e não reutilize histórico
+real. Não deixe o modo demo depender do carregamento de um `.env` antigo.
+Registre a fonte, a data e a cotação inicial em BRL por USDT e mantenha essa
+cotação fixa para a mesma sessão de simulação; não é cotação de câmbio em tempo
+real. O capital e o saldo exibidos em BRL são fictícios e o motor usa USDT.
+
+Compile o frontend com `REACT_APP_PAPER_DEMO=true` para usar a mesma origem e remover controles e scripts de gravação do painel público.
+Sirva o build e encaminhe `/api/*` para o backend em loopback na mesma origem.
+Não exponha as portas do MongoDB ou do backend diretamente. O modo demo nega
+escritas HTTP e rotas administrativas, e inicia apenas operações simuladas.
+Antes do DNS, valide a origem local: processo ativo, saldo inicial exato em BRL,
+mercado público acessível e controle do bot recusado no painel público. Após
+ativar HTTPS, repita a leitura e confira a persistência após reiniciar.
+
 ```bash
 cd bottrading
 source .venv/bin/activate

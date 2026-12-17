@@ -19,6 +19,7 @@ from typing import Any
 import psutil
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from bot.paper_demo import demo_enabled, paper_quote_balance
 
 router = APIRouter(tags=["Performance"])
 
@@ -29,6 +30,10 @@ _realtime_cache_ttl = 5.0
 # Cache para sparkline (update a cada 30s)
 _sparkline_cache: dict[str, Any] = {"data": None, "ts": 0.0}
 _sparkline_cache_ttl = 30.0
+
+
+def _trade_scope() -> dict[str, Any]:
+    return {"simulated": True if demo_enabled() else {"$ne": True}}
 
 # Cache de performance (throttle queries custosas)
 _performance_cache: dict[str, Any] = {"data": None, "ts": 0.0}
@@ -59,9 +64,9 @@ async def _build_performance_snapshot(db) -> dict[str, Any]:
         ):
             return _performance_cache["data"]
 
-        # Filtrar apenas trades reais (excluir simulados)
+        # A demo mostra só a simulação; as métricas existentes mantêm o filtro anterior.
         trades = (
-            await db.trades.find({"simulated": {"$ne": True}}, {"_id": 0})
+            await db.trades.find(_trade_scope(), {"_id": 0})
             .sort("closed_at", 1)
             .to_list(1000)
         )
@@ -149,7 +154,7 @@ async def _build_performance_snapshot(db) -> dict[str, Any]:
                     break
 
         # ROI
-        initial_balance = float(
+        initial_balance = paper_quote_balance() if demo_enabled() else float(
             os.environ.get("INITIAL_BALANCE_USDT", "1000")
         )  # Configurável via env
         roi = (total_pnl / initial_balance * 100) if initial_balance > 0 else 0
@@ -186,7 +191,7 @@ def create_performance_router(db, get_bot_func):
         """Retorna histórico de trades (apenas reais, exclui simulados)."""
         try:
             trades = (
-                await db.trades.find({"simulated": {"$ne": True}}, {"_id": 0})
+                await db.trades.find(_trade_scope(), {"_id": 0})
                 .sort("closed_at", -1)
                 .limit(limit)
                 .to_list(limit)
@@ -229,7 +234,7 @@ def create_performance_router(db, get_bot_func):
             # Buscar trades reais ordenados por data (excluir simulados)
             trades = (
                 await db.trades.find(
-                    {"closed_at": {"$exists": True}, "simulated": {"$ne": True}},
+                    {"closed_at": {"$exists": True}, **_trade_scope()},
                     {"closed_at": 1, "pnl": 1, "_id": 0},
                 )
                 .sort("closed_at", -1)
@@ -313,7 +318,7 @@ def create_performance_router(db, get_bot_func):
             # Trades per minute (últimos 5 minutos) - apenas reais
             five_min_ago = datetime.now(UTC) - timedelta(minutes=5)
             recent_trades_count = await db.trades.count_documents(
-                {"closed_at": {"$gte": five_min_ago}, "simulated": {"$ne": True}}
+                {"closed_at": {"$gte": five_min_ago}, **_trade_scope()}
             )
             tpm = round(recent_trades_count / 5, 1)  # Média por minuto
 
@@ -396,7 +401,7 @@ def create_performance_router(db, get_bot_func):
                 except Exception as exc:
                     error_payload = {
                         "type": "error",
-                        "message": str(exc),
+                        "message": "Simulação indisponível" if demo_enabled() else str(exc),
                         "timestamp": datetime.now(UTC).isoformat(),
                     }
                     yield f"data: {json.dumps(error_payload, default=str)}\n\n"

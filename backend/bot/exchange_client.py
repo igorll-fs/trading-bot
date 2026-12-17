@@ -6,7 +6,6 @@ Paper trading works identically across all exchanges.
 """
 
 import logging
-import os
 import time
 from collections.abc import Callable
 from typing import Any
@@ -14,6 +13,7 @@ from typing import Any
 import ccxt
 
 from bot.market_cache import get_price_cache
+from bot.paper_demo import demo_enabled, paper_quote_balance
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +121,10 @@ class ExchangeManager:
             paper_trade: Simulate orders instead of sending real ones
         """
         try:
-            if not api_key or not api_secret:
+            if demo_enabled():
+                if not paper_trade or api_key or api_secret:
+                    raise ValueError("Hosted demo only supports anonymous paper trading")
+            elif not api_key or not api_secret:
                 logger.warning("%s API credentials not provided", exchange)
                 return False
 
@@ -309,7 +312,7 @@ class ExchangeManager:
     def get_account_balance(self) -> float | None:
         """Get USDT balance."""
         if self._paper_trade:
-            return float(os.getenv("PAPER_TRADE_BALANCE", 8000.0))
+            return paper_quote_balance()
 
         if not self._ccxt_client:
             logger.warning("Exchange client not initialized")
@@ -342,6 +345,8 @@ class ExchangeManager:
         order_type: str = "MARKET",
     ) -> dict:
         """Place a spot order (or simulate if paper trading)."""
+        if demo_enabled() and not _is_paper_trade(self):
+            raise ValueError("Real orders are disabled in the hosted demo")
         if _is_paper_trade(self):
             return _simulate_fill_order(symbol, side, quantity, "PAPER_TRADE")
 
@@ -407,6 +412,8 @@ class ExchangeManager:
 
     def cancel_order(self, symbol: str, order_id: str) -> bool:
         """Cancel an existing order."""
+        if demo_enabled():
+            return False
         if not self._ccxt_client:
             return False
         try:

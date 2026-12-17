@@ -21,7 +21,7 @@ import {
   useMonitoredCoins,
 } from "@/hooks/useMarketData";
 import { useDashboardPerformance } from "@/hooks/usePerformance";
-import { apiClient } from "@/lib/api";
+import { apiClient, paperDemo } from "@/lib/api";
 import {
   formatCurrency,
   formatDateTime,
@@ -47,7 +47,6 @@ import {
   ExternalLink,
   Eye,
   Flame,
-  Globe,
   LineChart,
   Maximize2,
   MemoryStick,
@@ -218,7 +217,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 
 const Dashboard = () => {
   const queryClient = useQueryClient();
-  const { streamState } = useBotStream();
+  const { streamState, demoBalanceStale } = useBotStream();
   const [controlLoading, setControlLoading] = useState(false);
   const [chartExpanded, setChartExpanded] = useState(false);
   const [insightsExpanded, setInsightsExpanded] = useState(true);
@@ -254,6 +253,7 @@ const Dashboard = () => {
 
   const isInitialLoading = statusQuery.isLoading || performanceQuery.isLoading;
   const isOffline =
+    demoBalanceStale ||
     streamState === "closed" ||
     streamState === "unavailable" ||
     statusQuery.isError;
@@ -378,11 +378,11 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              {status?.paper_trade ? (
+              {paperDemo || status?.paper_trade ? (
                 <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30">
                   <Sparkles className="w-3 sm:w-3.5 h-3 sm:h-3.5 text-amber-400" />
                   <span className="text-[10px] sm:text-xs font-medium text-amber-400">
-                    Paper
+                    Simulação
                   </span>
                 </div>
               ) : (
@@ -396,7 +396,7 @@ const Dashboard = () => {
             </div>
 
             {/* Controls - Premium Styled */}
-            <div className="flex items-center gap-2 sm:gap-3">
+            {!paperDemo && <div className="flex items-center gap-2 sm:gap-3">
               <Button
                 variant="ghost"
                 size="icon"
@@ -429,7 +429,7 @@ const Dashboard = () => {
                   {isRunning ? "Parar" : "Iniciar"}
                 </span>
               </Button>
-            </div>
+            </div>}
           </div>
         </div>
       </header>
@@ -439,11 +439,11 @@ const Dashboard = () => {
         {/* Stats Grid - 2 colunas sempre, responsivo */}
         <section className="grid grid-cols-2 gap-3 sm:gap-6 stagger-children">
           <StatCard
-            label={status?.paper_trade ? "Saldo Paper" : "Saldo Real"}
-            value={formatCurrency(balance)}
+            label={paperDemo || status?.paper_demo ? "Saldo simulado" : status?.paper_trade ? "Saldo Paper" : "Saldo Real"}
+            value={paperDemo || status?.paper_demo ? (!isOffline && Number.isFinite(status?.balance_brl) ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(status.balance_brl) : "Indisponível") : formatCurrency(balance)}
             icon={Wallet}
             color="from-violet-500 to-violet-600 bg-violet-500"
-            subtext={status?.paper_trade ? "Simulado — 8,000 USDT" : "Disponivel para trading"}
+            subtext={status?.paper_demo ? "Conversão pela cotação inicial · sem dinheiro real" : status?.paper_trade ? "Simulado · USDT" : "Disponivel para trading"}
             glowColor="violet"
             compact
             sparklineData={sparkline?.points}

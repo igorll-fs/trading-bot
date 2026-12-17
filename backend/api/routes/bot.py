@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from api.models import BotControlRequest, SyncResponse
 from api.rate_limiting import limiter
+from bot.paper_demo import demo_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,8 @@ def create_bot_router(db, get_bot_func):
                 if body.enabled is None:
                     raise HTTPException(status_code=400, detail="'enabled' field required for set_paper_mode") from None
                 success = await bot.set_paper_mode(body.enabled)
+                if not success:
+                    raise HTTPException(status_code=400, detail="Trading mode did not change") from None
                 mode_name = "Paper Trading" if body.enabled else "Real Trading"
                 return {"status": "success", "message": f"Trading mode set to: {mode_name}", "paper_trade": body.enabled}
             
@@ -66,6 +69,8 @@ def create_bot_router(db, get_bot_func):
             status = await bot.get_status()
             return status
         except Exception as e:
+            if demo_enabled():
+                raise HTTPException(status_code=503, detail="Simulação indisponível") from None
             raise HTTPException(status_code=500, detail=str(e)) from None
     
     @router.post("/bot/sync", response_model=SyncResponse)

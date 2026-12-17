@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from 'react-query';
-import { getBackendBaseUrl } from '@/lib/api';
+import { getBackendBaseUrl, paperDemo } from '@/lib/api';
 import {
   BOT_PERFORMANCE_QUERY_KEY,
   BOT_STATUS_QUERY_KEY,
@@ -11,11 +11,13 @@ const DEFAULT_STREAM_STATE = 'idle';
 
 const BotStreamContext = createContext({
   streamState: DEFAULT_STREAM_STATE,
+  demoBalanceStale: false,
 });
 
 export const BotDataProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const [streamState, setStreamState] = useState(DEFAULT_STREAM_STATE);
+  const [demoBalanceStale, setDemoBalanceStale] = useState(false);
   const eventSourceRef = useRef(null);
   const reconnectTimerRef = useRef(null);
 
@@ -66,7 +68,14 @@ export const BotDataProvider = ({ children }) => {
         try {
           const payload = JSON.parse(event.data);
 
+          if (paperDemo && payload?.type === 'error') {
+            setDemoBalanceStale(true);
+            return;
+          }
           if (payload?.status) {
+            if (paperDemo && payload.type === 'snapshot') {
+              setDemoBalanceStale(!(payload.status.paper_demo && Number.isFinite(payload.status.balance_brl)));
+            }
             queryClient.setQueryData(BOT_STATUS_QUERY_KEY, payload.status);
             if (typeof window !== 'undefined') {
               window.sessionStorage?.setItem('bot:isRunning', payload.status?.is_running ? '1' : '0');
@@ -82,6 +91,7 @@ export const BotDataProvider = ({ children }) => {
       };
 
       es.onerror = () => {
+        if (paperDemo) setDemoBalanceStale(true);
         setStreamState('closed');
         queryClient.setQueryData(BOT_STREAM_STATE_KEY, 'closed');
         if (eventSourceRef.current) {
@@ -115,8 +125,9 @@ export const BotDataProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       streamState,
+      demoBalanceStale,
     }),
-    [streamState]
+    [streamState, demoBalanceStale],
   );
 
   return (

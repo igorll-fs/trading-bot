@@ -22,6 +22,7 @@ from bot.binance_client import (
     binance_manager,
 )
 from bot.config import BotConfig, load_bot_config
+from bot.paper_demo import demo_enabled, paper_quote_balance, public_paper_fields
 from bot.risk_manager import RiskManager
 from bot.selector import CryptoSelector
 from bot.strategy import TradingStrategy
@@ -283,7 +284,13 @@ class TradingBot:
         """
         # Paper mode: use configured paper balance, no API call needed
         if getattr(binance_manager, "_paper_trade", False):
-            paper_balance = float(os.getenv("PAPER_TRADE_BALANCE", 8000.0))
+            if demo_enabled():
+                try:
+                    return max(0.0, (await self.get_status())["available"])
+                except Exception:
+                    logger.exception("Demo balance unavailable; skipping sizing")
+                    return None
+            paper_balance = paper_quote_balance()
             return paper_balance
         
         async with self._balance_lock:
@@ -415,7 +422,7 @@ class TradingBot:
     async def initialize(self, config: BotConfig | None = None):
         """Initialize bot components"""
         try:
-            config_obj = config or await load_bot_config(self.db)
+            config_obj = BotConfig.from_env() if demo_enabled() else (config or await load_bot_config(self.db))
             self._apply_config(config_obj)
 
             logger.info(
@@ -534,7 +541,8 @@ class TradingBot:
             logger.info(f"Verificando posicoes existentes na {self.config.exchange.upper()} antes de iniciar...")
             await telegram_notifier.send_message_async("Verificando posicoes abertas na conta...")
 
-            cleanup_result = await self._cleanup_existing_positions()
+            # The demo is anonymous; restarting must not clear its simulated positions.
+            cleanup_result = None if demo_enabled() else await self._cleanup_existing_positions()
             if cleanup_result and cleanup_result.get("status") not in {"clean", "cleaned"}:
                 self.last_error = (
                     cleanup_result.get("error")
@@ -663,6 +671,8 @@ class TradingBot:
 
         from bot.binance_client import binance_manager
 
+        if demo_enabled() and not enabled:
+            return False
         try:
             mode_name = "Paper Trading" if enabled else "REAL TRADING"
             if not enabled:
@@ -1737,6 +1747,8 @@ class TradingBot:
                 return
 
             # Save to database
+            if demo_enabled():
+                position["simulated"] = True
             result = await self.db.positions.insert_one(position)
             position["_id"] = result.inserted_id
             self.positions.append(position)
@@ -2189,13 +2201,16 @@ class TradingBot:
     async def _refresh_positions_cache(self) -> list[dict]:
         """Reload open positions from MongoDB so the DB stays the source of truth."""
         try:
-            cursor = self.db.positions.find({"status": "open"}).sort("opened_at", 1)
+            query = {"status": "open", "simulated": True} if demo_enabled() else {"status": "open"}
+            cursor = self.db.positions.find(query).sort("opened_at", 1)
             positions = await cursor.to_list(self._positions_cache_limit)
             async with self._positions_lock:
                 self.positions = positions
             return positions
         except Exception as e:
             logger.error("Error refreshing open positions cache: %s", e)
+            if demo_enabled():
+                raise
             async with self._positions_lock:
                 return list(self.positions)
 
@@ -2365,13 +2380,17 @@ class TradingBot:
             
             if paper_trade:
                 # Paper mode: compute real equity from trades
-                paper_initial = float(os.getenv("PAPER_TRADE_BALANCE", 1000.0))
+                paper_initial = paper_quote_balance(default=1000)
                 invested = sum(p.get("position_size", 0) for p in self.positions)
                 try:
                     pipeline = [{"$group": {"_id": None, "total": {"$sum": "$pnl"}}}]
+                    if demo_enabled():
+                        pipeline.insert(0, {"$match": {"simulated": True}})
                     result = await self.db.trades.aggregate(pipeline).to_list(length=1)
                     total_pnl = result[0]["total"] if result else 0.0
                 except Exception:
+                    if demo_enabled():
+                        raise
                     total_pnl = 0.0
                 equity = paper_initial + total_pnl
                 available = equity - invested
@@ -2402,9 +2421,12 @@ class TradingBot:
                 "positions": sanitized_positions,
                 "testnet_mode": binance_manager.use_testnet,
                 "paper_trade": paper_trade,
+                **(public_paper_fields(balance) if paper_trade else {}),
             }
         except Exception as e:
             logger.error("Error getting status: %s", e)
+            if demo_enabled():
+                raise
             return {
                 "is_running": False,
                 "balance": 0,

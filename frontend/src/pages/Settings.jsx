@@ -280,7 +280,7 @@ const Settings = () => {
         setPaperTrade(!checked); // Reverte em caso de erro
       }
     },
-    [notify]
+    []
   );
 
   const hasMaskedBinanceKey = isMaskedValue(storedCredentials.binance_api_key);
